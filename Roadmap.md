@@ -1,18 +1,21 @@
 # Roadmap
 
-Current: the open-source engine — [[Attacker Modes|seed/adaptive/hybrid]] attacker, per-run
-canary proof, record-only mirror, full [[Scenarios|OWASP LLM Top 10]], MCP + HTTP targets,
-HTML/JSON report, sandbox-inert fixture.
+**Shipped (v0.2):** seed/adaptive/hybrid attacker, per-run canary proof, record-only mirror, the
+full [[Scenarios|OWASP LLM Top 10]], HTTP (with `--seed-url`) and MCP targets, HTML/JSON/Markdown
+report, sandbox-inert fixture and lab LLM agent, [[Proxy Mode]] (LLM gateway + recorder),
+[[Wazuh Detection]] (`aphasia detect`, detected / silent / no-telemetry with gap fixes), the TUI
+and setup wizard, and the merged technique catalog with category scans.
 
 Planned / under consideration:
 
-- **Detection validation (SIEM/EDR).** Correlate each proven attack step with the defender's
-  telemetry (e.g. Wazuh) using the [[Evidence Schema|evidence log]] (`scenario_id`,
-  `target_host`, `ts`) to answer "which agent attacks did the SOC miss?" — a detection-gap report.
+- **Run-scoped gateway trace.** `detect --proxy` currently reads the whole `proxy.jsonl`; limit the
+  Trace to the run's time window or run id.
+- **A `no telemetry` surface for LLM agents.** The lab LLM agent logs every tool call, so direct
+  runs against it never yield `no telemetry`; an agent tool with no log source (outbound HTTP) would.
+- **More SIEMs.** The correlation is Wazuh-only today.
 - **More targets & connectors.** Richer MCP coverage, agent-framework adapters.
 - **Continuous / CI mode.** Scheduling, retest, trend over time.
 - **Agent attack graph.** Untrusted input → tools → identity/token reach → data/actions.
-- **Enterprise edition.** Dashboard, multi-tenancy/MSSP, compliance evidence packs.
 
-Ideas and contributions welcome — see [[Contributing]]. Track releases:
+Ideas and contributions welcome — see [[Contributing]]. Releases:
 https://github.com/mddanish/Aphasia-Agentry/releases

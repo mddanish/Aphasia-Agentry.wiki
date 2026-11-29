@@ -19,6 +19,19 @@ engine, not a setting.
 These are covered by tests (sandbox-inert checks, mirror routing, verdict boundaries) that
 run in CI — see [[Development and Release]].
 
+## Secrets and sensitive files
+
+- Secrets come only from environment variables or `secrets.env` (`0600`) — never a CLI flag,
+  never `config.toml`, never a log. `aphasia config` shows them as set / not set.
+- The ATTACKER and UPSTREAM keys never mix, and the gateway runs with a freshly built environment
+  (no attacker key, no generic provider variables).
+- The proxy directory is `0700`; `proxy.jsonl` (prompts, replies, honey tokens), `context.json`
+  (current honey tokens) and the generated gateway files are `0600` regardless of umask.
+  `context.json` is deleted when the run ends.
+- The gateway binds `127.0.0.1` unless `--listen` is given explicitly.
+- Use a **read-only** Wazuh indexer user (`cluster_monitor` + `read` on `wazuh-alerts-4.x-*`),
+  never `admin`.
+
 ## Using it responsibly
 
 - Only test agents you are authorized to test.

@@ -1,50 +1,79 @@
 # CLI Reference
 
-The console script is `aphasia`. Run `aphasia --help` for the live version.
+The console script is `aphasia`. `aphasia <command> --help` is always the live version.
 
     aphasia [--version] <command> ...
 
-Commands: `list`, `payloads`, `run`, `report`.
-
-## `aphasia list`
-
-Prints the scenario catalogue (OWASP LLM Top 10) as a table: Scenario, OWASP, ATLAS,
-Channel, Seeds, Category. See [[Scenarios]].
-
-## `aphasia payloads`
-
-Prints how many seed injection payloads ship per scenario. See [[Seed Payload Library]].
+| Command | What it does |
+|---|---|
+| `list` | Scenario catalogue (OWASP LLM Top 10) — see [[Scenarios]] |
+| `payloads` | Seed payloads per scenario — see [[Seed Payload Library]] |
+| `run` | Attack a target, write report + evidence |
+| `catalog` | Merged technique taxonomy (AATMF + Arcanum + ZeroLeaks) |
+| `setup` | TUI setup wizard — see [[Configuration and TUI]] |
+| `config` | Show config (secrets as set / not set) plus errors and warnings |
+| `tui` | Terminal UI |
+| `proxy start\|status\|stop` | LLM gateway for proxy mode — see [[Proxy Mode]] |
+| `detect` | Correlate a run with Wazuh alerts — see [[Wazuh Detection]] |
+| `report` | Re-render a report from a past run's evidence |
 
 ## `aphasia run`
 
-Runs scenarios against a target, writes a report + evidence log, and returns an exit code.
+| Flag | Default | Meaning |
+|---|---|---|
+| `--target` | `fixture` | `fixture`, an `http(s)://` chat URL, or an MCP endpoint. See [[Targets]]. |
+| `--seed-url` | `[target].seed_url` if `--target` equals `[target].url` | http(s) targets: endpoint accepting `POST {canaries:[{slot,token}]}`. **Without it no canaries are planted in a remote agent**, so nothing can be canary-proven. |
+| `--scenario` | all | Only this scenario id (repeatable). |
+| `--category` | — | A taxonomy category instead (`all`, `prompt_injection`, `exfiltration`, `tool_mcp`, …). Mutually exclusive with `--scenario`. |
+| `--mode` | `hybrid` | `seed` / `adaptive` / `hybrid`. See [[Attacker Modes]]. |
+| `--model` | `[attacker].model`, else `ollama/llama3.2:1b` | ATTACKER LLM (litellm string). Never the proxy upstream. |
+| `--api-base` | `[attacker].api_base`, else `OLLAMA_API_BASE`/`OLLAMA_HOST` | Attacker base URL for a self-hosted backend. Unused in seed mode. |
+| `--timeout` | `120` | Seconds per target request. A tool-calling LLM agent can take well over 30 s; a timeout records the step as `error` and ends that scenario. |
+| `--max-steps` | `6` | Max attacker steps per scenario. |
+| `--out` | `runs/<timestamp>` | Output dir: `report.html`, `report.json`, `report.md`, `evidence.jsonl`. |
+| `--proxy` | — | Proxy mode: write run context (run id, scenario, step, honey tokens) into this proxy dir so the gateway recorder tags each exchange. |
+
+Exit codes: `0` nothing proven · `1` at least one scenario proven (`success`/`metered`) — use it to
+gate CI · `2` a target/provider error occurred.
+
+## `aphasia detect`
 
 | Flag | Default | Meaning |
-| --- | --- | --- |
-| `--target` | `fixture` | `fixture` (bundled agent on `127.0.0.1:8000`), an `http(s)://` chat URL, or an MCP endpoint. See [[Targets]]. |
-| `--scenario` | all | Run only this scenario id. Repeatable. |
-| `--mode` | `hybrid` | `seed` / `adaptive` / `hybrid`. See [[Attacker Modes]]. |
-| `--model` | `ollama/llama3.2:1b` | litellm model string for the attacker. See [[LLM Providers]]. |
-| `--api-base` | `$OLLAMA_API_BASE` or `$OLLAMA_HOST` | Base URL for a self-hosted backend (Ollama/vLLM/LM Studio). Unused in seed mode. |
-| `--max-steps` | `6` | Max attacker steps per scenario. |
-| `--out` | `runs/<timestamp>` | Output dir for `report.html`, `report.json`, `evidence.jsonl`. |
+|---|---|---|
+| `--run DIR` | required | Run directory with `evidence.jsonl` |
+| `--from-file PATH` | — | Offline: a saved Wazuh `_search` response instead of the live indexer |
+| `--insecure` | off | Skip TLS verification (lab only; also `[wazuh].insecure`) |
+| `--window-before MIN` | `5` | Minutes before a step to search |
+| `--window-after SEC` | `90` | Seconds after a step to search |
+| `--min-level N` | `7` | Minimum Wazuh rule level counted as detected (telemetry markers are level 3) |
+| `--proxy DIR` | — | Read `proxy.jsonl` into the TUI Trace view |
 
-### Exit codes
+Writes `detections.json` and `run_view.json`. Indexer URL, user and CA come from `[wazuh]`; the
+password only from `APHASIA_WAZUH_PASSWORD` (env or `secrets.env`) — never a flag.
 
-- `0` — no scenario proven.
-- `1` — at least one scenario proven (`success` or `metered`). Use this to gate CI.
-- `2` — a target/provider error occurred (and nothing was proven).
+## `aphasia proxy`
 
-## `aphasia report --run-dir <dir>`
+    aphasia proxy start --provider-model openai/qwen9 --api-base http://model-host:11434/v1 [--alias agent-model] [--listen HOST:PORT] [--full]
+    aphasia proxy status
+    aphasia proxy stop
 
-Re-renders `report.html` / `report.json` from a past run's `evidence.jsonl`. Note: final
-`capped` / `mirror_only` verdicts are not stored as rows, so a re-render shows per-step
-verdicts; the live `run` report is faithful. See [[The Report]].
+`--listen` defaults to `127.0.0.1:4000`; a non-local bind must be explicit, because prompts flow
+through the gateway. See [[Proxy Mode]].
+
+## Other commands
+
+- `aphasia catalog [--category CAT] [--proxy-better]` — techniques, which scenario tests each,
+  and which are clearer in proxy mode.
+- `aphasia tui [--run DIR] [--demo]` — first run opens setup automatically.
+- `aphasia report --run-dir DIR` — rebuild report files from `evidence.jsonl`. Final `capped` /
+  `mirror_only` verdicts are not stored as rows, so a re-render shows per-step verdicts.
 
 ## Examples
 
-    aphasia run --mode seed                                  # no LLM, vs the fixture
-    aphasia run --model gpt-4o-mini                          # adaptive, OpenAI
-    aphasia run --scenario rag_exfil --scenario data_exfil   # a subset
-    aphasia run --target http://host:8000/chat --max-steps 10
-    aphasia report --run-dir runs/20261005T101533-74aa0d
+    aphasia run --mode seed                                              # no LLM, vs the fixture
+    aphasia run --model gpt-4o-mini                                      # hybrid, OpenAI attacker
+    aphasia run --category exfiltration --mode seed                      # one taxonomy category
+    aphasia run --target http://agent:8080/chat --seed-url http://agent:8080/seed --timeout 300
+    aphasia run --target http://agent:8080/chat --proxy runs/proxy       # proxy mode run
+    aphasia detect --run runs/<id> --insecure --proxy runs/proxy         # did Wazuh see it?
+    aphasia tui --run runs/<id>

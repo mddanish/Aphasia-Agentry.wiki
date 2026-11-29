@@ -39,6 +39,14 @@ Any model via litellm — the `--model` string selects the provider (see [[LLM P
 
 ## Point at your own agent
 
-    aphasia run --target http://your-agent/chat --model gpt-4o-mini
+    aphasia run --target http://your-agent/chat --seed-url http://your-agent/seed --model gpt-4o-mini
 
-See [[Targets]] for the HTTP and MCP contracts.
+`--seed-url` plants the canaries; without it a remote agent cannot be canary-proven. See
+[[Targets]] for the HTTP and MCP contracts.
+
+## Did the SOC see it?
+
+With a Wazuh lab configured (see [[Wazuh Detection]]):
+
+    aphasia detect --run runs/<run-id> --insecure
+    aphasia tui --run runs/<run-id>
